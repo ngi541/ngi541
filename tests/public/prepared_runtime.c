@@ -12,8 +12,8 @@
 
 
 #define NGI541_PREPARED_TEST_ITERATIONS 256
-#define NGI541_PREPARED_MAX_PAYLOAD     1536
-#define NGI541_PREPARED_MAX_AAD         32
+#define NGI541_PREPARED_MAX_PAYLOAD     1537
+#define NGI541_PREPARED_MAX_AAD         513
 
 
 static int
@@ -76,10 +76,32 @@ make_counter_value (
 }
 
 
+/* Keep the original 256 iterations, then exhaust the fixed boundary matrix. */
+static const size_t boundary_payloads[] = {
+  0, 1, 5, 15, 16, 17, 31, 32, 33, 47,
+  48, 49, 63, 64, 65, 95, 96, 97, 127, 128,
+  129, 191, 192, 193, 255, 256, 257, 383, 384, 385,
+  511, 512, 513, 767, 768, 769, 1023, 1024, 1025, 1199,
+  1200, 1201, 1350, 1452, 1472, 1535, 1536, 1537
+};
+static const size_t boundary_aads[] = {
+  0, 7, 8, 9, 11, 12, 13, 15, 16, 17,
+  31, 32, 33, 63, 64, 65, 127, 128, 129, 255,
+  256, 257, 511, 512, 513
+};
+#define NGI541_BOUNDARY_PAYLOAD_COUNT \
+  (sizeof (boundary_payloads) / sizeof (boundary_payloads[0]))
+#define NGI541_BOUNDARY_AAD_COUNT \
+  (sizeof (boundary_aads) / sizeof (boundary_aads[0]))
+
 static size_t
 payload_length (
   uint32_t iteration)
 {
+  if (iteration >= NGI541_PREPARED_TEST_ITERATIONS)
+    return boundary_payloads[(iteration - NGI541_PREPARED_TEST_ITERATIONS) %
+                             NGI541_BOUNDARY_PAYLOAD_COUNT];
+
   switch (iteration % 6)
     {
     case 0:
@@ -118,6 +140,10 @@ static size_t
 gcm_aad_length (
   uint32_t iteration)
 {
+  if (iteration >= NGI541_PREPARED_TEST_ITERATIONS)
+    return boundary_aads[(iteration - NGI541_PREPARED_TEST_ITERATIONS) /
+                         NGI541_BOUNDARY_PAYLOAD_COUNT];
+
   switch (iteration % 4)
     {
     case 0:
@@ -136,13 +162,17 @@ gcm_aad_length (
 
 
 static int
-test_prepared_aes_ctr (void)
+test_prepared_aes_ctr (size_t key_len)
 {
-  static const uint8_t reference_key[16] = {
+  static const uint8_t reference_key[32] = {
     0x10, 0x11, 0x12, 0x13,
     0x14, 0x15, 0x16, 0x17,
     0x18, 0x19, 0x1a, 0x1b,
     0x1c, 0x1d, 0x1e, 0x1f,
+    0x20, 0x21, 0x22, 0x23,
+    0x24, 0x25, 0x26, 0x27,
+    0x28, 0x29, 0x2a, 0x2b,
+    0x2c, 0x2d, 0x2e, 0x2f,
   };
 
   uint8_t creation_key[sizeof (reference_key)];
@@ -175,7 +205,7 @@ test_prepared_aes_ctr (void)
         NGI541_CIPHER_AES_CTR,
 
       .key = creation_key,
-      .key_len = sizeof (creation_key),
+      .key_len = key_len,
     };
 
 
@@ -207,7 +237,7 @@ test_prepared_aes_ctr (void)
 
 
   for (uint32_t iteration = 0;
-       iteration < NGI541_PREPARED_TEST_ITERATIONS;
+       iteration < NGI541_PREPARED_TEST_ITERATIONS + NGI541_BOUNDARY_PAYLOAD_COUNT;
        iteration++)
     {
       const size_t length =
@@ -254,7 +284,7 @@ test_prepared_aes_ctr (void)
             NGI541_CIPHER_AES_CTR,
 
           .key = reference_key,
-          .key_len = sizeof (reference_key),
+          .key_len = key_len,
 
           .iv = iv,
           .iv_len = sizeof (iv),
@@ -416,13 +446,17 @@ test_prepared_aes_ctr (void)
 
 
 static int
-test_prepared_aes_gcm (void)
+test_prepared_aes_gcm (size_t key_len)
 {
-  static const uint8_t reference_key[16] = {
+  static const uint8_t reference_key[32] = {
     0x20, 0x21, 0x22, 0x23,
     0x24, 0x25, 0x26, 0x27,
     0x28, 0x29, 0x2a, 0x2b,
     0x2c, 0x2d, 0x2e, 0x2f,
+    0x30, 0x31, 0x32, 0x33,
+    0x34, 0x35, 0x36, 0x37,
+    0x38, 0x39, 0x3a, 0x3b,
+    0x3c, 0x3d, 0x3e, 0x3f,
   };
 
   uint8_t creation_key[sizeof (reference_key)];
@@ -465,7 +499,7 @@ test_prepared_aes_gcm (void)
         NGI541_AEAD_AES_GCM,
 
       .key = creation_key,
-      .key_len = sizeof (creation_key),
+      .key_len = key_len,
     };
 
 
@@ -497,7 +531,8 @@ test_prepared_aes_gcm (void)
 
 
   for (uint32_t iteration = 0;
-       iteration < NGI541_PREPARED_TEST_ITERATIONS;
+       iteration < NGI541_PREPARED_TEST_ITERATIONS +
+                     NGI541_BOUNDARY_PAYLOAD_COUNT * NGI541_BOUNDARY_AAD_COUNT;
        iteration++)
     {
       const size_t plaintext_len =
@@ -569,7 +604,7 @@ test_prepared_aes_gcm (void)
             NGI541_AEAD_AES_GCM,
 
           .key = reference_key,
-          .key_len = sizeof (reference_key),
+          .key_len = key_len,
 
           .iv = iv,
           .iv_len = sizeof (iv),
@@ -1006,12 +1041,16 @@ main (void)
     }
 
 
-  if (test_prepared_aes_ctr () != 0)
-    return 1;
-
-
-  if (test_prepared_aes_gcm () != 0)
-    return 1;
+  for (size_t key_len = 16; key_len <= 32; key_len += 8)
+    {
+      printf ("Prepared AES key length: %zu bits\n", key_len * 8);
+      if (test_prepared_aes_ctr (key_len) != 0 ||
+          test_prepared_aes_gcm (key_len) != 0)
+        return 1;
+    }
+  printf ("Prepared boundary matrix: payloads=%zu aads=%zu\n",
+          (size_t) NGI541_BOUNDARY_PAYLOAD_COUNT,
+          (size_t) NGI541_BOUNDARY_AAD_COUNT);
 
 
   return 0;

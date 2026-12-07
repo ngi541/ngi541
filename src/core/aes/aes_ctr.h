@@ -15,20 +15,21 @@
 
 typedef struct
 {
-  const aes_expaned_key_t exp_key[AES_KEY_ROUNDS (AES_KEY_256) + 1];
+  aes_expaned_key_t exp_key[AES_KEY_ROUNDS (AES_KEY_256) + 1];
 } aes_ctr_key_data_t;
 
 typedef struct
 {
-  const aes_expaned_key_t exp_key[AES_KEY_ROUNDS (AES_KEY_256) + 1];
+  /* Borrow the expanded key for the lifetime of this execution context. */
+  const aes_expaned_key_t *exp_key;
   aes_counter_t ctr;		   /* counter (reflected) */
-  u8 keystream_bytes[N_AES_BYTES]; /* keystream leftovers */
+  _Alignas (aes_data_t) u8 keystream_bytes[N_AES_BYTES]; /* keystream leftovers */
   u32 n_keystream_bytes;	   /* number of keystream leftovers */
 } aes_ctr_ctx_t;
 
 static_always_inline aes_counter_t
 aes_ctr_one_block (aes_ctr_ctx_t *ctx, aes_counter_t ctr, const u8 *src,
-		   u8 *dst, u32 n_parallel, u32 n_bytes, int rounds, int last)
+		   u8 *dst, u32 n_parallel, u32 n_bytes, u32 rounds, u32 last)
 {
   u32 __clib_aligned (N_AES_BYTES)
   inc[] = { N_AES_LANES, 0, 0, 0, N_AES_LANES, 0, 0, 0,
@@ -42,7 +43,7 @@ aes_ctr_one_block (aes_ctr_ctx_t *ctx, aes_counter_t ctr, const u8 *src,
   n_bytes -= (n_parallel - 1) * N_AES_BYTES;
 
   /* AES First Round */
-  for (int i = 0; i < n_parallel; i++)
+  for (u32 i = 0; i < n_parallel; i++)
     {
 #if N_AES_LANES == 4
       t[i] = k[0].x4 ^ (u8x64) aes_reflect ((u8x64) ctr);
@@ -55,7 +56,7 @@ aes_ctr_one_block (aes_ctr_ctx_t *ctx, aes_counter_t ctr, const u8 *src,
     }
 
   /* Load Data */
-  for (int i = 0; i < n_parallel - last; i++)
+  for (u32 i = 0; i < n_parallel - last; i++)
     d[i] = sv[i];
 
   if (last)
@@ -70,13 +71,13 @@ aes_ctr_one_block (aes_ctr_ctx_t *ctx, aes_counter_t ctr, const u8 *src,
   aes_enc_last_round (t, d, k + r, n_parallel);
 
   /* Store Data */
-  for (int i = 0; i < n_parallel - last; i++)
+  for (u32 i = 0; i < n_parallel - last; i++)
     dv[i] = d[i];
 
   if (last)
     {
       aes_store_partial (d[n_parallel - 1], dv + n_parallel - 1, n_bytes);
-      *(aes_data_t *) ctx->keystream_bytes = t[n_parallel - 1];
+      memcpy (ctx->keystream_bytes, &t[n_parallel - 1], N_AES_BYTES);
       ctx->n_keystream_bytes = N_AES_BYTES - n_bytes;
     }
 
@@ -97,8 +98,8 @@ clib_aes_ctr_init (aes_ctr_ctx_t *ctx, const aes_ctr_key_data_t *kd,
 #else
   ctx->ctr = ctr;
 #endif
-  for (int i = 0; i < AES_KEY_ROUNDS (ks) + 1; i++)
-    ((aes_expaned_key_t *) ctx->exp_key)[i] = kd->exp_key[i];
+  (void) ks;
+  ctx->exp_key = kd->exp_key;
   ctx->n_keystream_bytes = 0;
 }
 
@@ -106,30 +107,31 @@ static_always_inline void
 clib_aes_ctr_transform (aes_ctr_ctx_t *ctx, const u8 *src, u8 *dst,
 			u32 n_bytes, aes_key_size_t ks)
 {
-  int r = AES_KEY_ROUNDS (ks);
+  u32 r = AES_KEY_ROUNDS (ks);
   aes_counter_t ctr = ctx->ctr;
 
   if (ctx->n_keystream_bytes)
     {
-      u8 *ks = ctx->keystream_bytes + N_AES_BYTES - ctx->n_keystream_bytes;
+      const u8 *keystream =
+        ctx->keystream_bytes + N_AES_BYTES - ctx->n_keystream_bytes;
 
       if (ctx->n_keystream_bytes >= n_bytes)
 	{
-	  for (int i = 0; i < n_bytes; i++)
-	    dst[i] = src[i] ^ ks[i];
+	  for (u32 i = 0; i < n_bytes; i++)
+	    dst[i] = src[i] ^ keystream[i];
 	  ctx->n_keystream_bytes -= n_bytes;
 	  return;
 	}
 
-      for (int i = 0; i < ctx->n_keystream_bytes; i++)
-	dst++[0] = src++[0] ^ ks[i];
+      for (u32 i = 0; i < ctx->n_keystream_bytes; i++)
+	dst++[0] = src++[0] ^ keystream[i];
 
       n_bytes -= ctx->n_keystream_bytes;
       ctx->n_keystream_bytes = 0;
     }
 
   /* main loop */
-  for (int n = 4 * N_AES_BYTES; n_bytes >= n; n_bytes -= n, dst += n, src += n)
+  for (u32 n = 4 * N_AES_BYTES; n_bytes >= n; n_bytes -= n, dst += n, src += n)
     ctr = aes_ctr_one_block (ctx, ctr, src, dst, 4, n, r, 0);
 
   if (n_bytes)
@@ -154,11 +156,11 @@ clib_aes_ctr_key_expand (aes_ctr_key_data_t *kd, const u8 *key,
 			 aes_key_size_t ks)
 {
   u8x16 ek[AES_KEY_ROUNDS (AES_KEY_256) + 1];
-  aes_expaned_key_t *k = (aes_expaned_key_t *) kd->exp_key;
+  aes_expaned_key_t *k = kd->exp_key;
 
   /* expand AES key */
   aes_key_expand (ek, key, ks);
-  for (int i = 0; i < AES_KEY_ROUNDS (ks) + 1; i++)
+  for (u32 i = 0; i < AES_KEY_ROUNDS (ks) + 1; i++)
     k[i].lanes[0] = k[i].lanes[1] = k[i].lanes[2] = k[i].lanes[3] = ek[i];
 }
 

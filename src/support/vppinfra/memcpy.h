@@ -28,7 +28,7 @@ clib_memcpy_may_overrun (void *dst, void *src, u32 n_bytes)
   u64u *dv = (u64u *) dst;
 #endif
 
-  while (n_left >= 4 * sizeof (sv[0]))
+  while (n_left >= (word) (4 * sizeof (sv[0])))
     {
       __typeof__ (*sv) v0, v1, v2, v3;
       v0 = sv[0];
@@ -36,7 +36,7 @@ clib_memcpy_may_overrun (void *dst, void *src, u32 n_bytes)
       v2 = sv[2];
       v3 = sv[3];
       sv += 4;
-      n_left -= 4 * sizeof (sv[0]);
+      n_left -= (word) (4 * sizeof (sv[0]));
       dv[0] = v0;
       dv[1] = v1;
       dv[2] = v2;
@@ -49,7 +49,7 @@ clib_memcpy_may_overrun (void *dst, void *src, u32 n_bytes)
       dv[0] = sv[0];
       sv += 1;
       dv += 1;
-      n_left -= sizeof (sv[0]);
+      n_left -= (word) sizeof (sv[0]);
     }
 }
 

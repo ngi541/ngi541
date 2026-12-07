@@ -30,6 +30,45 @@ add_test(
     COMMAND ngi541_vector_store_partial_test
 )
 
+
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+
+    if(NGI541_X86_ISA STREQUAL "AESNI")
+        set(expected_aes_lanes 1)
+    elseif(NGI541_X86_ISA STREQUAL "VAES256")
+        set(expected_aes_lanes 2)
+    elseif(NGI541_X86_ISA STREQUAL "VAES512")
+        set(expected_aes_lanes 4)
+    endif()
+
+    target_compile_definitions(
+        ngi541_core_compile_test
+        PRIVATE
+            NGI541_EXPECTED_AES_LANES=${expected_aes_lanes}
+    )
+
+    add_executable(ngi541_aes_partial_test compile/aes_partial.c)
+    target_link_libraries(ngi541_aes_partial_test PRIVATE NGI541::core)
+    add_test(NAME core.aes_partial COMMAND ngi541_aes_partial_test)
+
+    add_executable(
+        ngi541_vector_zero_test
+        support/vector_zero.c
+    )
+
+    target_link_libraries(
+        ngi541_vector_zero_test
+        PRIVATE
+            NGI541::core
+    )
+
+    add_test(
+        NAME support.vector_zero
+        COMMAND ngi541_vector_zero_test
+    )
+
+endif()
+
 if(NGI541_BUILD_ENGINE)
     add_subdirectory(engine)
 
@@ -223,6 +262,11 @@ if(NGI541_BUILD_ENGINE)
         COMMAND ngi541_prepared_concurrency_test
     )
 
+    add_test(
+        NAME public.prepared_concurrency_stack512k
+        COMMAND ngi541_prepared_concurrency_test --stack-512k
+    )
+
     add_executable(
         ngi541_prepared_validation_test
     
@@ -245,3 +289,5 @@ endif()
 if(NGI541_BUILD_DIFFERENTIAL_TESTS)
     add_subdirectory(differential)
 endif()
+
+ngi541_require_qualified_test_host()

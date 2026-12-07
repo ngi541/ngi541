@@ -22,25 +22,30 @@
 #define NGI541_CONCURRENCY_CTR_LENGTH    5
 
 
-static const uint8_t g_aead_key[16] = {
+static const uint8_t g_aead_key[32] = {
   0x20, 0x21, 0x22, 0x23,
   0x24, 0x25, 0x26, 0x27,
   0x28, 0x29, 0x2a, 0x2b,
   0x2c, 0x2d, 0x2e, 0x2f,
+  0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
+  0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f,
 };
 
 
-static const uint8_t g_ctr_key[16] = {
+static const uint8_t g_ctr_key[32] = {
   0x30, 0x31, 0x32, 0x33,
   0x34, 0x35, 0x36, 0x37,
   0x38, 0x39, 0x3a, 0x3b,
   0x3c, 0x3d, 0x3e, 0x3f,
+  0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57,
+  0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f,
 };
 
 
 typedef struct
 {
   unsigned int thread_index;
+  size_t key_len;
 
   const ngi541_aead_key_t *aead_key;
   const ngi541_cipher_key_t *ctr_key;
@@ -253,7 +258,7 @@ test_gcm_iteration (
         NGI541_AEAD_AES_GCM,
 
       .key = g_aead_key,
-      .key_len = sizeof (g_aead_key),
+      .key_len = worker->key_len,
 
       .iv = iv,
       .iv_len = sizeof (iv),
@@ -460,19 +465,26 @@ test_ctr_iteration (
   ngi541_concurrency_worker_t *worker,
   uint32_t iteration)
 {
+  static const size_t lengths[] = {
+    15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129,
+    255, 256, 257, 511, 512, 513, 1023, 1024, 1025, 1452, 1460
+  };
+  const size_t length = (iteration % 2u == 0)
+    ? NGI541_CONCURRENCY_CTR_LENGTH
+    : lengths[(iteration / 2u) % (sizeof (lengths) / sizeof (lengths[0]))];
+
   uint8_t iv[16];
 
-  uint8_t input[
-    NGI541_CONCURRENCY_CTR_LENGTH];
+  uint8_t input[NGI541_CONCURRENCY_MAX_PAYLOAD];
 
   uint8_t one_shot_output[
-    NGI541_CONCURRENCY_CTR_LENGTH];
+    NGI541_CONCURRENCY_MAX_PAYLOAD];
 
   uint8_t prepared_output[
-    NGI541_CONCURRENCY_CTR_LENGTH];
+    NGI541_CONCURRENCY_MAX_PAYLOAD];
 
   uint8_t decrypted[
-    NGI541_CONCURRENCY_CTR_LENGTH];
+    NGI541_CONCURRENCY_MAX_PAYLOAD];
 
   ngi541_cipher_request_t
     one_shot_request;
@@ -488,11 +500,11 @@ test_ctr_iteration (
     sizeof (iv),
     0xc1,
     worker->thread_index,
-    iteration);
+    iteration << 8);
 
   fill_test_data (
     input,
-    sizeof (input),
+    length,
     0x3000u +
       (worker->thread_index * 131u) +
       iteration);
@@ -508,17 +520,17 @@ test_ctr_iteration (
         NGI541_CIPHER_AES_CTR,
 
       .key = g_ctr_key,
-      .key_len = sizeof (g_ctr_key),
+      .key_len = worker->key_len,
 
       .iv = iv,
       .iv_len = sizeof (iv),
 
       .input = input,
-      .input_len = sizeof (input),
+      .input_len = length,
 
       .output = one_shot_output,
       .output_capacity =
-        sizeof (one_shot_output),
+        length,
     };
 
 
@@ -551,11 +563,11 @@ test_ctr_iteration (
       .iv_len = sizeof (iv),
 
       .input = input,
-      .input_len = sizeof (input),
+      .input_len = length,
 
       .output = prepared_output,
       .output_capacity =
-        sizeof (prepared_output),
+        length,
     };
 
 
@@ -581,7 +593,7 @@ test_ctr_iteration (
   if (memcmp (
         one_shot_output,
         prepared_output,
-        sizeof (prepared_output)) != 0)
+        length) != 0)
     {
       fprintf (
         stderr,
@@ -623,7 +635,7 @@ test_ctr_iteration (
   if (memcmp (
         input,
         decrypted,
-        sizeof (input)) != 0)
+        length) != 0)
     {
       fprintf (
         stderr,
@@ -697,8 +709,8 @@ worker_main (
 }
 
 
-int
-main (void)
+static int
+run_key_size (size_t key_len, size_t stack_size)
 {
   ngi541_aead_key_params_t
     aead_params;
@@ -725,6 +737,8 @@ main (void)
   ngi541_status_t status;
 
   unsigned int created_threads = 0;
+  pthread_attr_t stack_attr;
+  pthread_attr_t *attr = NULL;
 
 
   atomic_init (
@@ -740,20 +754,6 @@ main (void)
     0u);
 
 
-  status =
-    ngi541_engine_init ();
-
-  if (status != NGI541_STATUS_OK)
-    {
-      fprintf (
-        stderr,
-        "ngi541_engine_init failed: status=%d\n",
-        (int) status);
-
-      return 1;
-    }
-
-
   aead_params =
     (ngi541_aead_key_params_t)
     {
@@ -764,7 +764,7 @@ main (void)
         NGI541_AEAD_AES_GCM,
 
       .key = g_aead_key,
-      .key_len = sizeof (g_aead_key),
+      .key_len = key_len,
     };
 
 
@@ -794,7 +794,7 @@ main (void)
         NGI541_CIPHER_AES_CTR,
 
       .key = g_ctr_key,
-      .key_len = sizeof (g_ctr_key),
+      .key_len = key_len,
     };
 
 
@@ -817,6 +817,25 @@ main (void)
     }
 
 
+  if (stack_size != 0)
+    {
+      int rc = pthread_attr_init (&stack_attr);
+      if (rc == 0)
+        {
+          attr = &stack_attr;
+          rc = pthread_attr_setstacksize (attr, stack_size);
+        }
+      if (rc != 0)
+        {
+          fprintf (stderr, "pthread stack setup failed: %d\n", rc);
+          if (attr != NULL)
+            pthread_attr_destroy (attr);
+          ngi541_crypto_cipher_key_destroy (ctr_key);
+          ngi541_crypto_aead_key_destroy (aead_key);
+          return 1;
+        }
+    }
+
   for (unsigned int i = 0;
        i < NGI541_CONCURRENCY_THREADS;
        i++)
@@ -825,6 +844,7 @@ main (void)
         (ngi541_concurrency_worker_t)
         {
           .thread_index = i,
+          .key_len = key_len,
 
           .aead_key = aead_key,
           .ctr_key = ctr_key,
@@ -842,7 +862,7 @@ main (void)
 
       if (pthread_create (
             &threads[i],
-            NULL,
+            attr,
             worker_main,
             &workers[i]) != 0)
         {
@@ -887,6 +907,9 @@ main (void)
 
 
 join_threads:
+
+  if (attr != NULL)
+    pthread_attr_destroy (attr);
 
   for (unsigned int i = 0;
        i < created_threads;
@@ -936,6 +959,31 @@ join_threads:
       return 1;
     }
 
+
+  return 0;
+}
+
+int
+main (int argc, char **argv)
+{
+  size_t stack_size = 0;
+  if (argc == 2 && strcmp (argv[1], "--stack-512k") == 0)
+    stack_size = 512u * 1024u;
+  else if (argc != 1)
+    return 2;
+
+  printf ("Prepared concurrency: requested_stack_bytes=%zu\n", stack_size);
+  if (ngi541_engine_init () != NGI541_STATUS_OK)
+    return 1;
+
+  for (size_t key_len = 16; key_len <= 32; key_len += 8)
+    {
+      if (run_key_size (key_len, stack_size) != 0)
+        return 1;
+      printf ("Prepared concurrency: key_bits=%zu threads=%u iterations=%u\n",
+              key_len * 8, (unsigned) NGI541_CONCURRENCY_THREADS,
+              (unsigned) NGI541_CONCURRENCY_ITERATIONS);
+    }
 
   return 0;
 }

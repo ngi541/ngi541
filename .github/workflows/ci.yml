@@ -1319,3 +1319,43 @@ jobs:
             -R '^acvp\.online_build_probe$' \
             --output-on-failure \
             --no-tests=error
+
+  x86-extended-isa:
+    name: Extended x86 / ${{ matrix.compiler }} / ${{ matrix.isa }}
+    needs:
+      - boundaries
+    if: needs.boundaries.outputs.code_changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        isa: [VAES256, VAES512]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang gcc libssl-dev
+      - name: Configure and build
+        env:
+          CC: ${{ matrix.compiler }}
+          ISA: ${{ matrix.isa }}
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-isa \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DNGI541_X86_ISA="$ISA" \
+            -DNGI541_BUILD_ENGINE=ON \
+            -DNGI541_BUILD_TESTS=ON \
+            -DNGI541_BUILD_DIFFERENTIAL_TESTS=ON \
+            -DNGI541_BUILD_ACVP=OFF
+          cmake --build build-isa --parallel 2
+      - name: Qualify host, verify tests and installed package
+        env:
+          ISA: ${{ matrix.isa }}
+        run: bash scripts/verify-x86-package.sh build-isa "$ISA" full

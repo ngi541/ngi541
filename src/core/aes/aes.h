@@ -464,7 +464,7 @@ typedef union
 static_always_inline void
 aes_enc_round (aes_data_t *r, const aes_expaned_key_t *ek, uword n_blocks)
 {
-  for (int i = 0; i < n_blocks; i++)
+  for (uword i = 0; i < n_blocks; i++)
 #if N_AES_LANES == 4
     r[i] = aes_enc_round_x4 (r[i], ek->x4);
 #elif N_AES_LANES == 2
@@ -478,7 +478,7 @@ static_always_inline void
 aes_enc_last_round (aes_data_t *r, aes_data_t *d, const aes_expaned_key_t *ek,
 		    uword n_blocks)
 {
-  for (int i = 0; i < n_blocks; i++)
+  for (uword i = 0; i < n_blocks; i++)
 #if N_AES_LANES == 4
     d[i] ^= r[i] = aes_enc_last_round_x4 (r[i], ek->x4);
 #elif N_AES_LANES == 2

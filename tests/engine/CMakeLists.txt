@@ -46,3 +46,11 @@ add_test(
         ngi541_engine_dlopen_smoke
         $<TARGET_FILE:ngi541_engine_shared>
 )
+
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+    add_executable(ngi541_isa_layout_test isa_layout.c)
+    target_link_libraries(ngi541_isa_layout_test PRIVATE NGI541::core)
+    add_test(NAME engine.isa_layout COMMAND ngi541_isa_layout_test)
+endif()
+
+ngi541_require_qualified_test_host()

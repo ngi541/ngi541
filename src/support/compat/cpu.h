@@ -14,6 +14,7 @@
 #if defined(__x86_64__)
 
 #include <cpuid.h>
+#include "x86_isa.h"
 
 static inline int
 ngi541_get_cpuid (uint32_t leaf, uint32_t *eax, uint32_t *ebx,

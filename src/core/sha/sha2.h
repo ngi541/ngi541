@@ -528,7 +528,7 @@ static_always_inline void
 clib_sha2_final_internal (clib_sha2_state_t *st, u8 block_size, u8 digest_size,
 			  u8 *digest)
 {
-  int i;
+  uword i;
 
   st->total_bytes += st->n_pending;
   if (st->n_pending == 0)

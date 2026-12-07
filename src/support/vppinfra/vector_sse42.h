@@ -491,33 +491,33 @@ u8x16_load_partial (u8 *data, uword n)
 #endif
   if (n > 7)
     {
-      u64x2 r;
-      r[1] = *(u64u *) (data + n - 8);
-      r >>= (16 - n) * 8;
-      r[0] = *(u64u *) data;
-      return (u8x16) r;
+      u64x2 part;
+      part[1] = *(u64u *) (data + n - 8);
+      part >>= (16 - n) * 8;
+      part[0] = *(u64u *) data;
+      return (u8x16) part;
     }
   else if (n > 3)
     {
-      u32x4 r = {};
-      r[1] = *(u32u *) (data + n - 4);
-      r >>= (8 - n) * 8;
-      r[0] = *(u32u *) data;
-      return (u8x16) r;
+      u32x4 part = {};
+      part[1] = *(u32u *) (data + n - 4);
+      part >>= (8 - n) * 8;
+      part[0] = *(u32u *) data;
+      return (u8x16) part;
     }
     else if (n > 2)
       {
-        u16x8 r = {};
-        r[1] = *(u16u *) (data + n - 2);
-        r >>= (4 - n) * 8;
-        r[0] = *(u16u *) data;
-        return (u8x16) r;
+        u16x8 part = {};
+        part[1] = *(u16u *) (data + n - 2);
+        part >>= (4 - n) * 8;
+        part[0] = *(u16u *) data;
+        return (u8x16) part;
       }
     else if (n == 2)
       {
-        u16x8 r = {};
-        r[0] = *(u16u *) data;
-        return (u8x16) r;
+        u16x8 part = {};
+        part[0] = *(u16u *) data;
+        return (u8x16) part;
       }
     else if (n > 0)
       r[0] = *data;

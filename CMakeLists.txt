@@ -107,6 +107,7 @@ endif()
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 include(NGI541Compiler)
+include(NGI541ISATestGate)
 
 include(NGI541Sanitizers)
 
@@ -197,6 +198,7 @@ if(NGI541_BUILD_ENGINE)
         "${PROJECT_SOURCE_DIR}/docs/API.md"
         "${PROJECT_SOURCE_DIR}/docs/ABI.md"
         "${PROJECT_SOURCE_DIR}/docs/PLATFORMS.md"
+        "${PROJECT_SOURCE_DIR}/docs/x86-isa-profiles.md"
         "${PROJECT_SOURCE_DIR}/docs/performance.md"
         "${PROJECT_SOURCE_DIR}/docs/roadmap.md"
     )
@@ -457,3 +459,6 @@ if(NGI541_BUILD_ENGINE)
         VERBATIM
     )
 endif()
+
+# Standalone x86 host qualification (no crypto ISA dependency).
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/NGI541ISAQualification.cmake")
