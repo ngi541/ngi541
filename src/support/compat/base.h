@@ -37,6 +37,9 @@
 static_always_inline uword
 pow2_mask (uword x)
 {
+  /* A full-width mask must not shift by the width of the type. */
+  if (x >= BITS (uword))
+    return ~(uword) 0;
 #ifdef __BMI2__
   return _bzhi_u64 (-1ULL, x);
 #else

@@ -13,8 +13,8 @@
 
 typedef struct
 {
-  const u8x16 encrypt_key[15];
-  const u8x16 decrypt_key[15];
+  u8x16 encrypt_key[15];
+  u8x16 decrypt_key[15];
 } aes_cbc_key_data_t;
 
 static_always_inline void
@@ -22,11 +22,12 @@ clib_aes_cbc_encrypt (const aes_cbc_key_data_t *kd, const u8 *src, uword len,
 		      const u8 *iv, aes_key_size_t ks, u8 *dst)
 {
   int rounds = AES_KEY_ROUNDS (ks);
-  u8x16 r, *k = (u8x16 *) kd->encrypt_key;
+  u8x16 r;
+  const u8x16 *k = kd->encrypt_key;
 
   r = *(u8x16u *) iv;
 
-  for (int i = 0; i < len; i += 16)
+  for (uword i = 0; i < len; i += 16)
     {
       int j;
       r = u8x16_xor3 (r, *(u8x16u *) (src + i), k[0]);
@@ -59,7 +60,7 @@ clib_aes256_cbc_encrypt (const aes_cbc_key_data_t *kd, const u8 *plaintext,
 }
 
 static_always_inline void __clib_unused
-aes_cbc_dec (const u8x16 *k, u8x16u *src, u8x16u *dst, u8x16u *iv, int count,
+aes_cbc_dec (const u8x16 *k, u8x16u *src, u8x16u *dst, u8x16u *iv, uword count,
 	     int rounds)
 {
   u8x16 r[4], c[4], f;
@@ -141,7 +142,7 @@ aes_cbc_dec (const u8x16 *k, u8x16u *src, u8x16u *dst, u8x16u *iv, int count,
 #if defined(__VAES__) && defined(__AVX512F__)
 
 static_always_inline u8x64
-aes_block_load_x4 (u8 *src[], int i)
+aes_block_load_x4 (u8 *src[], uword i)
 {
   u8x64 r = {};
   r = u8x64_insert_u8x16 (r, aes_block_load (src[0] + i), 0);
@@ -152,7 +153,7 @@ aes_block_load_x4 (u8 *src[], int i)
 }
 
 static_always_inline void
-aes_block_store_x4 (u8 *dst[], int i, u8x64 r)
+aes_block_store_x4 (u8 *dst[], uword i, u8x64 r)
 {
   aes_block_store (dst[0] + i, u8x64_extract_u8x16 (r, 0));
   aes_block_store (dst[1] + i, u8x64_extract_u8x16 (r, 1));
@@ -167,12 +168,13 @@ aes4_cbc_dec_permute (u8x64 a, u8x64 b)
 }
 
 static_always_inline void
-aes4_cbc_dec (const u8x16 *k, u8x64u *src, u8x64u *dst, u8x16u *iv, int count,
+aes4_cbc_dec (const u8x16 *k, u8x64u *src, u8x64u *dst, u8x16u *iv, uword count,
 	      aes_key_size_t rounds)
 {
   u8x64 f, k4, r[4], c[4] = {};
   __mmask8 m;
-  int i, n_blocks = count >> 4;
+  u32 i;
+  uword n_blocks = count >> 4;
 
   f = u8x64_insert_u8x16 (u8x64_zero (), *iv, 3);
 
@@ -300,19 +302,19 @@ aes4_cbc_dec (const u8x16 *k, u8x64u *src, u8x64u *dst, u8x16u *iv, int count,
       k4 = u8x64_splat_u8x16 (k[0]);
       m = (1 << (n_blocks * 2)) - 1;
       c[0] =
-	(u8x64) _mm512_mask_loadu_epi64 ((__m512i) c[0], m, (__m512i *) src);
+	(u8x64) _mm512_mask_loadu_epi64 ((__m512i) c[0], m, (const void *) src);
       f = aes4_cbc_dec_permute (f, c[0]);
       r[0] = c[0] ^ k4;
       for (i = 1; i < rounds; i++)
 	r[0] = aes_dec_round_x4 (r[0], u8x64_splat_u8x16 (k[i]));
       r[0] = aes_dec_last_round_x4 (r[0], u8x64_splat_u8x16 (k[i]));
-      _mm512_mask_storeu_epi64 ((__m512i *) dst, m, (__m512i) (r[0] ^ f));
+      _mm512_mask_storeu_epi64 ((void *) dst, m, (__m512i) (r[0] ^ f));
     }
 }
 #elif defined(__VAES__)
 
 static_always_inline u8x32
-aes_block_load_x2 (u8 *src[], int i)
+aes_block_load_x2 (u8 *src[], uword i)
 {
   u8x32 r = {};
   r = u8x32_insert_lo (r, aes_block_load (src[0] + i));
@@ -321,7 +323,7 @@ aes_block_load_x2 (u8 *src[], int i)
 }
 
 static_always_inline void
-aes_block_store_x2 (u8 *dst[], int i, u8x32 r)
+aes_block_store_x2 (u8 *dst[], uword i, u8x32 r)
 {
   aes_block_store (dst[0] + i, u8x32_extract_lo (r));
   aes_block_store (dst[1] + i, u8x32_extract_hi (r));
@@ -334,11 +336,12 @@ aes2_cbc_dec_permute (u8x32 a, u8x32 b)
 }
 
 static_always_inline void
-aes2_cbc_dec (const u8x16 *k, u8x32u *src, u8x32u *dst, u8x16u *iv, int count,
+aes2_cbc_dec (const u8x16 *k, u8x32u *src, u8x32u *dst, u8x16u *iv, uword count,
 	      aes_key_size_t rounds)
 {
   u8x32 k2, f = {}, r[4], c[4] = {};
-  int i, n_blocks = count >> 4;
+  u32 i;
+  uword n_blocks = count >> 4;
 
   f = u8x32_insert_hi (f, *iv);
 
@@ -479,10 +482,10 @@ clib_aes_cbc_key_expand (aes_cbc_key_data_t *kd, const u8 *key,
   u8x16 e[15], d[15];
   aes_key_expand (e, key, ks);
   aes_key_enc_to_dec (e, d, ks);
-  for (int i = 0; i < AES_KEY_ROUNDS (ks) + 1; i++)
+  for (u32 i = 0; i < AES_KEY_ROUNDS (ks) + 1; i++)
     {
-      ((u8x16 *) kd->decrypt_key)[i] = d[i];
-      ((u8x16 *) kd->encrypt_key)[i] = e[i];
+      kd->decrypt_key[i] = d[i];
+      kd->encrypt_key[i] = e[i];
     }
 }
 
@@ -510,13 +513,13 @@ clib_aes_cbc_decrypt (const aes_cbc_key_data_t *kd, const u8 *ciphertext,
   int rounds = AES_KEY_ROUNDS (ks);
 #if defined(__VAES__) && defined(__AVX512F__)
   aes4_cbc_dec (kd->decrypt_key, (u8x64u *) ciphertext, (u8x64u *) plaintext,
-		(u8x16u *) iv, (int) len, rounds);
+		(u8x16u *) iv, len, rounds);
 #elif defined(__VAES__)
   aes2_cbc_dec (kd->decrypt_key, (u8x32u *) ciphertext, (u8x32u *) plaintext,
-		(u8x16u *) iv, (int) len, rounds);
+		(u8x16u *) iv, len, rounds);
 #else
   aes_cbc_dec (kd->decrypt_key, (u8x16u *) ciphertext, (u8x16u *) plaintext,
-	       (u8x16u *) iv, (int) len, rounds);
+	       (u8x16u *) iv, len, rounds);
 #endif
 }
 
@@ -540,10 +543,6 @@ clib_aes256_cbc_decrypt (const aes_cbc_key_data_t *kd, const u8 *ciphertext,
 {
   clib_aes_cbc_decrypt (kd, ciphertext, len, iv, AES_KEY_256, plaintext);
 }
-
-#if __GNUC__ > 4 && !__clang__ && CLIB_DEBUG == 0
-#pragma GCC optimize("O3")
-#endif
 
 #if defined(__VAES__) && defined(__AVX512F__)
 #define u8xN		  u8x64
@@ -569,8 +568,8 @@ static_always_inline u32
 clib_aes_cbc_encrypt_multi (aes_cbc_key_data_t **kd, u8 **plaintext, const uword *oplen, u8 **iv,
 			    aes_key_size_t ks, u8 **ciphertext, uword n_ops)
 {
-  int rounds = AES_KEY_ROUNDS (ks);
-  u8 placeholder[8192];
+  u32 rounds = AES_KEY_ROUNDS (ks);
+  u8 placeholder[8192] = {};
   u32 i, j, count, n_left = n_ops;
   u32xN placeholder_mask = {};
   u32xN len = {};

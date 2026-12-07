@@ -238,3 +238,5 @@ if(NGI541_ENABLE_ACVP_ONLINE)
             ngi541_acvp_online_probe
     )
 endif()
+
+ngi541_require_qualified_test_host()

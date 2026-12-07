@@ -15,6 +15,16 @@
 #include "core/aes/aes.h"
 #include "core/aes/ghash.h"
 
+/* Keep optimized specialization unchanged. In unoptimized builds,
+ * separate the large processing stages to bound forced-inline expansion.
+ * Do not change the inline policy of SIMD primitives (immediate operands).
+ */
+#if defined(__OPTIMIZE__)
+#define NGI541_GCM_STAGE_INLINE static_always_inline
+#else
+#define NGI541_GCM_STAGE_INLINE static __attribute__ ((noinline))
+#endif
+
 #define NUM_HI 36
 #if N_AES_LANES == 4
 typedef u8x64u aes_ghash_t;
@@ -47,9 +57,9 @@ typedef enum
 typedef struct
 {
   /* pre-calculated hash key values */
-  const u8x16 Hi[NUM_HI];
+  u8x16 Hi[NUM_HI];
   /* extracted AES key */
-  const aes_expaned_key_t Ke[AES_KEY_ROUNDS (AES_KEY_256) + 1];
+  aes_expaned_key_t Ke[AES_KEY_ROUNDS (AES_KEY_256) + 1];
 } aes_gcm_key_data_t;
 
 typedef struct
@@ -88,7 +98,7 @@ static_always_inline void
 aes_gcm_ghash_mul_first (aes_gcm_ctx_t *ctx, aes_data_t data, u32 n_lanes)
 {
   uword hash_offset = NUM_HI - n_lanes;
-  ctx->next_Hi = (aes_ghash_t *) (ctx->Hi + hash_offset);
+  ctx->next_Hi = (const aes_ghash_t *) (ctx->Hi + hash_offset);
 #if N_AES_LANES == 4
   u8x64 tag4 = {};
   tag4 = u8x64_insert_u8x16 (tag4, ctx->T, 0);
@@ -141,14 +151,14 @@ aes_gcm_enc_ctr0_round (aes_gcm_ctx_t *ctx, int aes_round)
     ctx->EY0 = aes_enc_round_x1 (ctx->EY0, ctx->Ke[aes_round].x1);
 }
 
-static_always_inline void
+NGI541_GCM_STAGE_INLINE void
 aes_gcm_ghash (aes_gcm_ctx_t *ctx, u8 *data, u32 n_left)
 {
   uword i;
   aes_data_t r = {};
   const aes_mem_t *d = (aes_mem_t *) data;
 
-  for (int n = 8 * N_AES_BYTES; n_left >= n; n_left -= n, d += 8)
+  for (u32 n = 8 * N_AES_BYTES; n_left >= n; n_left -= n, d += 8)
     {
       if (ctx->operation == AES_GCM_OP_GMAC && n_left == n)
 	{
@@ -232,8 +242,8 @@ aes_gcm_ghash (aes_gcm_ctx_t *ctx, u8 *data, u32 n_left)
 done:
   /* encrypt counter 0 E(Y0, k) */
   if (ctx->operation == AES_GCM_OP_GMAC)
-    for (int i = 0; i < ctx->rounds + 1; i += 1)
-      aes_gcm_enc_ctr0_round (ctx, i);
+    for (int round = 0; round < ctx->rounds + 1; round += 1)
+      aes_gcm_enc_ctr0_round (ctx, round);
 }
 
 static_always_inline void
@@ -352,7 +362,7 @@ aes_gcm_enc_last_round (aes_gcm_ctx_t *ctx, aes_data_t *r, aes_data_t *d,
   aes_enc_last_round (r, d, Ke + ctx->rounds, n_blocks);
 }
 
-static_always_inline void
+NGI541_GCM_STAGE_INLINE void
 aes_gcm_calc (aes_gcm_ctx_t *ctx, aes_data_t *d, const u8 *src, u8 *dst, u32 n,
 	      u32 n_bytes, int with_ghash)
 {
@@ -458,7 +468,7 @@ aes_gcm_calc (aes_gcm_ctx_t *ctx, aes_data_t *d, const u8 *src, u8 *dst, u32 n,
     aes_gcm_ghash_final (ctx);
 }
 
-static_always_inline void
+NGI541_GCM_STAGE_INLINE void
 aes_gcm_calc_double (aes_gcm_ctx_t *ctx, aes_data_t *d, const u8 *src, u8 *dst)
 {
   const aes_expaned_key_t *k = ctx->Ke;
@@ -591,7 +601,7 @@ aes_gcm_mask_bytes (aes_data_t *d, uword n_bytes)
   d[0] &= (aes_gcm_splat (n_bytes) > scale.r);
 }
 
-static_always_inline void
+NGI541_GCM_STAGE_INLINE void
 aes_gcm_calc_last (aes_gcm_ctx_t *ctx, aes_data_t *d, int n_blocks,
 		   u32 n_bytes)
 {
@@ -641,7 +651,7 @@ aes_gcm_calc_last (aes_gcm_ctx_t *ctx, aes_data_t *d, int n_blocks,
   aes_gcm_enc_ctr0_round (ctx, i);
 }
 
-static_always_inline void
+NGI541_GCM_STAGE_INLINE void
 aes_gcm_enc (aes_gcm_ctx_t *ctx, const u8 *src, u8 *dst, u32 n_left)
 {
   aes_data_t d[4];
@@ -702,7 +712,7 @@ aes_gcm_enc (aes_gcm_ctx_t *ctx, const u8 *src, u8 *dst, u32 n_left)
   dst += 4 * N_AES_BYTES;
   src += 4 * N_AES_BYTES;
 
-  for (int n = 8 * N_AES_BYTES; n_left >= n; n_left -= n, src += n, dst += n)
+  for (u32 n = 8 * N_AES_BYTES; n_left >= n; n_left -= n, src += n, dst += n)
     aes_gcm_calc_double (ctx, d, src, dst);
 
   if (n_left >= 4 * N_AES_BYTES)
@@ -745,14 +755,14 @@ aes_gcm_enc (aes_gcm_ctx_t *ctx, const u8 *src, u8 *dst, u32 n_left)
     }
 }
 
-static_always_inline void
+NGI541_GCM_STAGE_INLINE void
 aes_gcm_dec (aes_gcm_ctx_t *ctx, const u8 *src, u8 *dst, uword n_left)
 {
   aes_data_t d[4] = {};
   ghash_ctx_t gd;
 
   /* main encryption loop */
-  for (int n = 8 * N_AES_BYTES; n_left >= n; n_left -= n, dst += n, src += n)
+  for (u32 n = 8 * N_AES_BYTES; n_left >= n; n_left -= n, dst += n, src += n)
     aes_gcm_calc_double (ctx, d, src, dst);
 
   if (n_left >= 4 * N_AES_BYTES)
@@ -810,7 +820,7 @@ aes_gcm_dec (aes_gcm_ctx_t *ctx, const u8 *src, u8 *dst, uword n_left)
     aes_gcm_enc_ctr0_round (ctx, i);
 }
 
-static_always_inline int
+NGI541_GCM_STAGE_INLINE int
 aes_gcm (const u8 *src, u8 *dst, const u8 *aad, u8 *ivp, u8 *tag,
 	 u32 data_bytes, u32 aad_bytes, u8 tag_len,
 	 const aes_gcm_key_data_t *kd, int aes_rounds, aes_gcm_op_t op)
@@ -892,17 +902,17 @@ clib_aes_gcm_key_expand (aes_gcm_key_data_t *kd, const u8 *key,
 {
   u8x16 H;
   u8x16 ek[AES_KEY_ROUNDS (AES_KEY_256) + 1];
-  aes_expaned_key_t *Ke = (aes_expaned_key_t *) kd->Ke;
+  aes_expaned_key_t *Ke = kd->Ke;
 
   /* expand AES key */
   aes_key_expand (ek, key, ks);
-  for (int i = 0; i < AES_KEY_ROUNDS (ks) + 1; i++)
+  for (u32 i = 0; i < AES_KEY_ROUNDS (ks) + 1; i++)
     Ke[i].lanes[0] = Ke[i].lanes[1] = Ke[i].lanes[2] = Ke[i].lanes[3] = ek[i];
 
   /* pre-calculate H */
   H = aes_encrypt_block (u8x16_zero (), ek, ks);
   H = u8x16_reflect (H);
-  ghash_precompute (H, (u8x16 *) kd->Hi, ARRAY_LEN (kd->Hi));
+  ghash_precompute (H, kd->Hi, ARRAY_LEN (kd->Hi));
 }
 
 static_always_inline void
@@ -958,5 +968,7 @@ clib_aes256_gmac (const aes_gcm_key_data_t *kd, const u8 *data, u32 data_bytes,
   aes_gcm (0, 0, data, (u8 *) iv, tag, 0, data_bytes, tag_bytes, kd,
 	   AES_KEY_ROUNDS (AES_KEY_256), AES_GCM_OP_GMAC);
 }
+
+#undef NGI541_GCM_STAGE_INLINE
 
 #endif /* __crypto_aes_gcm_h__ */

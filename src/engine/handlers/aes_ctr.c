@@ -12,10 +12,6 @@
 #include "core/aes/aes_ctr.h"
 #include "core/sha/sha2.h"
 
-#if __GNUC__ > 4 && !__clang__ && CLIB_DEBUG == 0
-#pragma GCC optimize("O3")
-#endif
-
 typedef struct aes_ctr_sha2_hmac_key_data
 {
   clib_sha2_hmac_key_data_t hmac_key_data;
@@ -167,7 +163,7 @@ next:
       {
 	clib_aes_ctr_init (&ctx, &ctr_hmac_key_data->ctr_key_data, op->iv, ks);
 
-	ngi541_crypto_op_chunk_t *chp = chunks + op->chunk_index;
+	chp = chunks + op->chunk_index;
 	for (int j = 0; j < op->n_chunks; j++, chp++)
 	  clib_aes_ctr_transform (&ctx, chp->src, chp->dst, chp->len, ks);
 
@@ -327,6 +323,10 @@ aes_ctr_hmac_key_exp (ngi541_crypto_key_op_t kop, aes_ctr_sha2_hmac_key_data_t *
 static int
 probe (void)
 {
+#if defined(__x86_64__)
+  if (!ngi541_x86_build_supported ())
+    return -1;
+#endif
 #if defined(__VAES__) && defined(__AVX512F__)
   if (clib_cpu_supports_vaes () && clib_cpu_supports_avx512f ())
     return 50;
@@ -421,6 +421,10 @@ ngi541_native_prepared_aes_ctr_get (
 static int
 aes_ctr_sha2_probe (void)
 {
+#if defined(__x86_64__)
+  if (!ngi541_x86_build_supported ())
+    return -1;
+#endif
   int r_ctr = -1, r_sha2 = -1;
 
 #if defined(__VAES__) && defined(__AVX512F__)

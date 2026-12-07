@@ -33,7 +33,7 @@
 #endif
 #endif
 
-#if defined (__AVX512BITALG__)
+#if defined (__AVX512F__)
 #define CLIB_HAVE_VEC512
 #endif
 
@@ -120,7 +120,7 @@ typedef union
 
 /* universal inlines */
 #define _(t, s, c)                                                            \
-  static_always_inline t##s##x##c t##s##x##c##_zero ()                        \
+  static_always_inline t##s##x##c t##s##x##c##_zero (void)                        \
   {                                                                           \
     return (t##s##x##c){};                                                    \
   }

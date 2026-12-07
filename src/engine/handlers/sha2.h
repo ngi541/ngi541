@@ -78,6 +78,10 @@ static_always_inline int
 sha2_probe (void)
 {
 #if defined(__x86_64__)
+  if (!ngi541_x86_build_supported ())
+    return -1;
+#endif
+#if defined(__x86_64__)
 
 #if defined(__SHA__) && defined(__AVX512F__)
   if (clib_cpu_supports_sha () &&

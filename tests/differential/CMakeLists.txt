@@ -149,3 +149,5 @@ add_test(
     NAME differential.sha2
     COMMAND ngi541_diff_sha2
 )
+
+ngi541_require_qualified_test_host()

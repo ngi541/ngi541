@@ -10,6 +10,7 @@
 
 #include <ngi541/crypto.h>
 #include <ngi541/engine.h>
+#include <ngi541/prepared.h>
 
 #include <inttypes.h>
 #include <stdint.h>
@@ -78,6 +79,223 @@ ngi541_diff_gcm_boundaries[] =
   { 4096, 1024 },
 
   { 65536, 8192 },
+  {    1,   13 },
+  {    5,    0 },
+  {    5,    8 },
+  {    5,   12 },
+  {    5,   13 },
+  {   15,   13 },
+  {   16,   13 },
+  {   17,    7 },
+  {   17,    9 },
+  {   17,   11 },
+  {   17,   13 },
+  {   17,   15 },
+  {   17,   16 },
+  {   17,   17 },
+  {   17,   31 },
+  {   17,   32 },
+  {   17,   33 },
+  {   17,   63 },
+  {   17,   64 },
+  {   17,   65 },
+  {   17,  127 },
+  {   17,  128 },
+  {   17,  129 },
+  {   17,  255 },
+  {   17,  256 },
+  {   17,  257 },
+  {   17,  511 },
+  {   17,  512 },
+  {   17,  513 },
+  {   31,    0 },
+  {   31,    8 },
+  {   31,   12 },
+  {   32,    0 },
+  {   32,    8 },
+  {   32,   12 },
+  {   32,   13 },
+  {   33,    0 },
+  {   33,    8 },
+  {   33,   12 },
+  {   33,   13 },
+  {   47,    0 },
+  {   47,    8 },
+  {   47,   12 },
+  {   47,   13 },
+  {   48,    0 },
+  {   48,    8 },
+  {   48,   12 },
+  {   48,   13 },
+  {   49,    0 },
+  {   49,    8 },
+  {   49,   12 },
+  {   49,   13 },
+  {   63,    0 },
+  {   63,    8 },
+  {   63,   12 },
+  {   63,   13 },
+  {   64,    0 },
+  {   64,    8 },
+  {   64,   12 },
+  {   64,   13 },
+  {   65,    0 },
+  {   65,    8 },
+  {   65,   12 },
+  {   65,   13 },
+  {   95,    0 },
+  {   95,    8 },
+  {   95,   12 },
+  {   95,   13 },
+  {   96,    0 },
+  {   96,    8 },
+  {   96,   12 },
+  {   96,   13 },
+  {   97,    0 },
+  {   97,    8 },
+  {   97,   12 },
+  {   97,   13 },
+  {  127,    0 },
+  {  127,    8 },
+  {  127,   12 },
+  {  127,   13 },
+  {  128,    0 },
+  {  128,    8 },
+  {  128,   12 },
+  {  128,   13 },
+  {  129,    0 },
+  {  129,    8 },
+  {  129,   12 },
+  {  129,   13 },
+  {  191,    0 },
+  {  191,    8 },
+  {  191,   12 },
+  {  191,   13 },
+  {  192,    0 },
+  {  192,    8 },
+  {  192,   12 },
+  {  192,   13 },
+  {  193,    0 },
+  {  193,    8 },
+  {  193,   12 },
+  {  193,   13 },
+  {  255,    0 },
+  {  255,    8 },
+  {  255,   12 },
+  {  255,   13 },
+  {  256,    0 },
+  {  256,    8 },
+  {  256,   12 },
+  {  256,   13 },
+  {  257,    0 },
+  {  257,    8 },
+  {  257,   12 },
+  {  257,   13 },
+  {  383,    0 },
+  {  383,    8 },
+  {  383,   12 },
+  {  383,   13 },
+  {  384,    0 },
+  {  384,    8 },
+  {  384,   12 },
+  {  384,   13 },
+  {  385,    0 },
+  {  385,    8 },
+  {  385,   12 },
+  {  385,   13 },
+  {  511,    0 },
+  {  511,    8 },
+  {  511,   12 },
+  {  511,   13 },
+  {  512,    0 },
+  {  512,    8 },
+  {  512,   12 },
+  {  512,   13 },
+  {  513,    0 },
+  {  513,    7 },
+  {  513,    8 },
+  {  513,    9 },
+  {  513,   11 },
+  {  513,   12 },
+  {  513,   13 },
+  {  513,   15 },
+  {  513,   16 },
+  {  513,   17 },
+  {  513,   31 },
+  {  513,   32 },
+  {  513,   33 },
+  {  513,   63 },
+  {  513,   64 },
+  {  513,   65 },
+  {  513,  127 },
+  {  513,  128 },
+  {  513,  129 },
+  {  513,  255 },
+  {  513,  256 },
+  {  513,  257 },
+  {  513,  511 },
+  {  513,  512 },
+  {  513,  513 },
+  {  767,    0 },
+  {  767,    8 },
+  {  767,   12 },
+  {  767,   13 },
+  {  768,    0 },
+  {  768,    8 },
+  {  768,   12 },
+  {  768,   13 },
+  {  769,    0 },
+  {  769,    8 },
+  {  769,   12 },
+  {  769,   13 },
+  { 1023,    0 },
+  { 1023,    8 },
+  { 1023,   12 },
+  { 1023,   13 },
+  { 1024,    0 },
+  { 1024,    8 },
+  { 1024,   12 },
+  { 1024,   13 },
+  { 1025,    0 },
+  { 1025,    8 },
+  { 1025,   12 },
+  { 1025,   13 },
+  { 1199,    0 },
+  { 1199,    8 },
+  { 1199,   12 },
+  { 1199,   13 },
+  { 1200,    0 },
+  { 1200,    8 },
+  { 1200,   12 },
+  { 1200,   13 },
+  { 1201,    0 },
+  { 1201,    8 },
+  { 1201,   12 },
+  { 1201,   13 },
+  { 1350,    0 },
+  { 1350,    8 },
+  { 1350,   12 },
+  { 1350,   13 },
+  { 1452,    0 },
+  { 1452,    8 },
+  { 1452,   12 },
+  { 1452,   13 },
+  { 1472,    0 },
+  { 1472,    8 },
+  { 1472,   12 },
+  { 1472,   13 },
+  { 1535,    0 },
+  { 1535,    8 },
+  { 1535,   12 },
+  { 1535,   13 },
+  { 1536,    0 },
+  { 1536,    8 },
+  { 1536,   12 },
+  { 1536,   13 },
+  { 1537,    0 },
+  { 1537,    8 },
+  { 1537,   12 },
+  { 1537,   13 },
 };
 
 
@@ -749,7 +967,77 @@ ngi541_diff_gcm_run_case (
     }
 
 
+  /* Prepared execution must independently match the same OpenSSL oracle.
+   * Reuse and lifecycle are separately exercised by public.prepared_runtime. */
+  ngi541_aead_key_t *prepared = NULL;
+  ngi541_aead_key_params_t params = {
+    .struct_size = sizeof (params),
+    .algorithm = NGI541_AEAD_AES_GCM,
+    .key = key, .key_len = key_len,
+  };
+  status = ngi541_crypto_aead_key_create (&params, &prepared);
+  if (status != NGI541_STATUS_OK)
+    {
+      fprintf (stderr, "prepared GCM key create: key_bits=%u case=%" PRIu64
+               " status=%d\n", key_bits, case_index, (int) status);
+      return 1;
+    }
+
+  ngi541_aead_encrypt_exec_request_t pe = {
+    .struct_size = sizeof (pe),
+    .iv = iv, .iv_len = sizeof (iv),
+    .aad = aad_len ? aad : NULL, .aad_len = aad_len,
+    .plaintext = payload_len ? plaintext : NULL,
+    .plaintext_len = payload_len,
+    .ciphertext = payload_len ? ngi541_ciphertext : NULL,
+    .ciphertext_capacity = payload_len,
+    .tag = ngi541_tag, .tag_len = sizeof (ngi541_tag),
+  };
+  memset (ngi541_ciphertext, 0xa5, payload_len);
+  memset (ngi541_tag, 0xa5, sizeof (ngi541_tag));
+  status = ngi541_crypto_aead_encrypt_prepared (prepared, &pe);
+  const char *stage = "encrypt";
+  if (status != NGI541_STATUS_OK ||
+      memcmp (reference_ciphertext, ngi541_ciphertext, payload_len) ||
+      memcmp (reference_tag, ngi541_tag, sizeof (reference_tag)))
+    goto prepared_fail;
+
+  ngi541_aead_decrypt_exec_request_t pd = {
+    .struct_size = sizeof (pd),
+    .iv = iv, .iv_len = sizeof (iv),
+    .aad = aad_len ? aad : NULL, .aad_len = aad_len,
+    .ciphertext = payload_len ? reference_ciphertext : NULL,
+    .ciphertext_len = payload_len,
+    .tag = reference_tag, .tag_len = sizeof (reference_tag),
+    .plaintext = payload_len ? ngi541_plaintext : NULL,
+    .plaintext_capacity = payload_len,
+  };
+  stage = "decrypt";
+  memset (ngi541_plaintext, 0xa5, payload_len);
+  status = ngi541_crypto_aead_decrypt_prepared (prepared, &pd);
+  if (status != NGI541_STATUS_OK ||
+      memcmp (plaintext, ngi541_plaintext, payload_len))
+    goto prepared_fail;
+
+  stage = "bad-tag";
+  memset (ngi541_bad_plaintext, 0xa5, payload_len);
+  pd.tag = bad_tag;
+  pd.plaintext = payload_len ? ngi541_bad_plaintext : NULL;
+  status = ngi541_crypto_aead_decrypt_prepared (prepared, &pd);
+  if (status != NGI541_STATUS_AUTH_FAILED ||
+      !ngi541_diff_buffer_is_zero (ngi541_bad_plaintext, payload_len))
+    goto prepared_fail;
+
+  ngi541_crypto_aead_key_destroy (prepared);
   return 0;
+
+prepared_fail:
+  fprintf (stderr, "prepared GCM %s: key_bits=%u case=%" PRIu64
+           " seed=0x%016" PRIx64 " payload=%zu aad=%zu status=%d\n",
+           stage, key_bits, case_index, case_seed, payload_len, aad_len,
+           (int) status);
+  ngi541_crypto_aead_key_destroy (prepared);
+  return 1;
 }
 
 

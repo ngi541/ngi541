@@ -9,10 +9,6 @@
 #include "engine/handlers/sha2.h"
 #include "core/aes/aes_cbc.h"
 
-#if __GNUC__ > 4  && !__clang__ && CLIB_DEBUG == 0
-#pragma GCC optimize ("O3")
-#endif
-
 typedef struct aes_cbc_sha2_hmac_key_data
 {
   clib_sha2_hmac_key_data_t hmac_key_data;
@@ -119,6 +115,15 @@ decrypt:
 static_always_inline u32
 aes_ops_enc_aes_cbc (ngi541_crypto_op_t *ops[], u32 n_ops, aes_key_size_t ks)
 {
+  if (n_ops == 1)
+    {
+      ngi541_crypto_op_t *op = ops[0];
+      const aes_cbc_key_data_t *kd = op->key_data;
+      clib_aes_cbc_encrypt (kd, op->src, op->len, op->iv, ks, op->dst);
+      op->status = NGI541_CRYPTO_OP_STATUS_COMPLETED;
+      return 1;
+    }
+
   u32 i, n_left = n_ops;
   aes_cbc_key_data_t *keys_data[NGI541_NATIVE_AES_CBC_MAX_BATCH_SIZE] = {};
   u8 *plaintext[NGI541_NATIVE_AES_CBC_MAX_BATCH_SIZE] = {};
@@ -185,6 +190,10 @@ decrypt:
 static int
 aes_cbc_cpu_probe (void)
 {
+#if defined(__x86_64__)
+  if (!ngi541_x86_build_supported ())
+    return -1;
+#endif
 #if defined(__VAES__) && defined(__AVX512F__)
   if (clib_cpu_supports_vaes () && clib_cpu_supports_avx512f ())
     return 50;

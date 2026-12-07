@@ -11,10 +11,6 @@
 #include "engine/internal/prepared.h"
 #include "core/aes/aes_gcm.h"
 
-#if __GNUC__ > 4 && !__clang__ && CLIB_DEBUG == 0
-#pragma GCC optimize("O3")
-#endif
-
 static_always_inline u32
 aes_ops_enc_aes_gcm (ngi541_crypto_op_t *ops[], u32 n_ops, aes_key_size_t ks,
 		     u32 fixed, u32 aad_len)
@@ -333,6 +329,10 @@ _ (256)
 static int
 probe (void)
 {
+#if defined(__x86_64__)
+  if (!ngi541_x86_build_supported ())
+    return -1;
+#endif
 #if defined(__VAES__) && defined(__AVX512F__)
   if (clib_cpu_supports_vpclmulqdq () && clib_cpu_supports_vaes () &&
       clib_cpu_supports_avx512f ())
