@@ -65,6 +65,12 @@ if(TARGET ngi541_engine AND TARGET ngi541_engine_shared)
         $<TARGET_OBJECTS:ngi541_x86_qualification_object>)
 endif()
 
+# The online ACVP CI job builds only its probe target. CTest automatically
+# schedules the host fixture, but does not build its executable.
+if(NGI541_BUILD_TESTS AND TARGET ngi541_acvp_online_probe)
+    add_dependencies(ngi541_acvp_online_probe ngi541_isa_check)
+endif()
+
 if(NGI541_BUILD_TESTS)
     add_test(NAME host.x86_isa_qualification COMMAND ngi541_isa_check)
     set_tests_properties(host.x86_isa_qualification PROPERTIES
